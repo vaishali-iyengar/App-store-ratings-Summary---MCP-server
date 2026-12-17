@@ -4,9 +4,10 @@ import { buildMimeMessage, toBase64Url } from '../../integrations/google/mime.js
 import { hashRequest } from '../../utils/fileStore.js';
 import { runIdempotent } from '../../utils/idempotency.js';
 import { redactEmail } from '../../utils/logging.js';
-import { normalizeRecipients, utf8Bytes } from '../../utils/validation.js';
+import { utf8Bytes } from '../../utils/validation.js';
 import { sendEmailInput, sendEmailOutput, type SendEmailInput } from '../schemas/gmailSchemas.js';
 import type { ToolContext, ToolDefinition } from '../toolRunner.js';
+import { prepareEmail } from './emailInput.js';
 
 const OPERATION = 'gmail.send_email';
 
@@ -29,49 +30,12 @@ export function classifySendFailure(err: unknown): 'failed' | 'outcome_unknown' 
   return 'outcome_unknown';
 }
 
-function dedupe(list: string[], seen: Set<string>): string[] {
-  const out: string[] = [];
-  for (const addr of list) {
-    const k = addr.toLowerCase();
-    if (seen.has(k)) continue;
-    seen.add(k);
-    out.push(addr);
-  }
-  return out;
-}
-
-function normalizeMessageId(raw: string): string {
-  const v = raw.trim();
-  const wrapped = v.startsWith('<') ? v : `<${v}>`;
-  if (!/^<[^<>\s@]+@[^<>\s]+>$/.test(wrapped)) {
-    throw new AppError(
-      'INVALID_INPUT',
-      'reply_to_message_id must be the RFC 5322 Message-ID header of the original email (e.g. "<abc123@mail.gmail.com>"), ' +
-        'not a Gmail API message ID. To thread by Gmail ID, pass thread_id instead.',
-    );
-  }
-  return wrapped;
-}
-
 async function handler(args: SendEmailInput, tc: ToolContext) {
   const { deps, user, requestId } = tc;
   const limits = deps.config.limits;
 
   // 1. Validate destinations and content before anything else (§16.3).
-  const seen = new Set<string>();
-  const to = dedupe(normalizeRecipients('to', args.to), seen);
-  const cc = dedupe(normalizeRecipients('cc', args.cc), seen);
-  const bcc = dedupe(normalizeRecipients('bcc', args.bcc), seen);
-  if (to.length === 0) throw new AppError('INVALID_RECIPIENT', 'At least one "to" recipient is required.');
-
-  const subject = args.subject.trim();
-  if (!subject) throw new AppError('INVALID_INPUT', 'subject must not be empty.');
-  if (/[\r\n]/.test(subject)) throw new AppError('INVALID_INPUT', 'subject must be a single line.');
-  if (subject.length > limits.maxEmailSubjectChars) {
-    throw new AppError('INVALID_INPUT', `subject exceeds ${limits.maxEmailSubjectChars} characters.`);
-  }
-  if (!args.body.trim()) throw new AppError('INVALID_INPUT', 'body must not be empty.');
-  const inReplyTo = args.reply_to_message_id ? normalizeMessageId(args.reply_to_message_id) : undefined;
+  const { to, cc, bcc, subject, inReplyTo } = prepareEmail(args, limits);
 
   const allRecipients = [...to, ...cc, ...bcc];
   const bodyBytes = utf8Bytes(args.body);

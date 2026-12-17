@@ -136,6 +136,7 @@ export const statusOutput = z.object({
   operation: z.literal('connection.get_status'),
   google_oauth_configured: z.boolean(),
   gmail_available: z.boolean(),
+  gmail_draft_available: z.boolean(),
   google_docs_available: z.boolean(),
   authorized_user: z.string().nullable(),
   authorization_required: z.boolean(),
@@ -144,6 +145,7 @@ export const statusOutput = z.object({
   granted_scopes: z.array(z.string()),
   policy: z.object({
     gmail_send_enabled: z.boolean(),
+    gmail_draft_enabled: z.boolean(),
     gmail_requires_confirmation: z.boolean(),
     max_email_recipients: z.number().int(),
     recipients_restricted_to_allowlist: z.boolean(),

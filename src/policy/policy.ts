@@ -10,6 +10,7 @@ const policyFileSchema = z
     gmail: z
       .object({
         send: z.boolean(),
+        draft: z.boolean(),
         maxRecipients: z.number().int().positive(),
         maxBodyBytes: z.number().int().positive(),
         requireConfirmation: z.boolean(),
@@ -55,6 +56,7 @@ const policyFileSchema = z
 export interface Policy {
   gmail: {
     send: boolean;
+    draft: boolean;
     maxRecipients: number;
     maxBodyBytes: number;
     requireConfirmation: boolean;
@@ -77,6 +79,7 @@ export function defaultPolicy(config: Config): Policy {
   return {
     gmail: {
       send: true,
+      draft: true,
       maxRecipients: config.limits.maxEmailRecipients,
       maxBodyBytes: config.limits.maxEmailBodyBytes,
       requireConfirmation: false,
@@ -134,8 +137,22 @@ export class PolicyEngine {
   constructor(readonly policy: Policy) {}
 
   checkGmailSend(recipients: string[], bodyBytes: number): void {
+    if (!this.policy.gmail.send) {
+      throw new AppError('POLICY_BLOCKED', 'Sending email is disabled by server policy.');
+    }
+    this.assertMessageAllowed(recipients, bodyBytes);
+  }
+
+  checkGmailDraft(recipients: string[], bodyBytes: number): void {
+    if (!this.policy.gmail.draft) {
+      throw new AppError('POLICY_BLOCKED', 'Creating email drafts is disabled by server policy.');
+    }
+    this.assertMessageAllowed(recipients, bodyBytes);
+  }
+
+  /** Recipient and size limits apply to drafts as well as sends. */
+  private assertMessageAllowed(recipients: string[], bodyBytes: number): void {
     const p = this.policy.gmail;
-    if (!p.send) throw new AppError('POLICY_BLOCKED', 'Sending email is disabled by server policy.');
     if (recipients.length > p.maxRecipients) {
       throw new AppError(
         'POLICY_BLOCKED',

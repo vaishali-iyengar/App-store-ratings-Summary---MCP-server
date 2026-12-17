@@ -4,10 +4,12 @@ import * as z from 'zod';
 import { isValidEmail, parseDocumentId } from '../utils/validation.js';
 
 export const GMAIL_SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
+/** Needed for drafts.create. Google also lets this scope send, so sending stays governed by policy. */
+export const GMAIL_COMPOSE_SCOPE = 'https://www.googleapis.com/auth/gmail.compose';
 export const DOCS_SCOPE = 'https://www.googleapis.com/auth/documents';
 /** `openid email` lets the server display which Google account is authorized; no mailbox/Drive access. */
 export const IDENTITY_SCOPES = ['openid', 'email'];
-export const DEFAULT_SCOPES = [GMAIL_SEND_SCOPE, DOCS_SCOPE, ...IDENTITY_SCOPES];
+export const DEFAULT_SCOPES = [GMAIL_SEND_SCOPE, GMAIL_COMPOSE_SCOPE, DOCS_SCOPE, ...IDENTITY_SCOPES];
 
 /** Scopes the MVP is allowed to request without ALLOW_BROAD_SCOPES=true (§13). */
 const MVP_ALLOWED_SCOPES = new Set([...DEFAULT_SCOPES, 'https://www.googleapis.com/auth/userinfo.email']);

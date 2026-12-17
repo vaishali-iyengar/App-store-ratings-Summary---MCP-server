@@ -1,6 +1,7 @@
 {
   "gmail": {
     "send": true,
+    "draft": true,
     "maxRecipients": 20,
     "maxBodyBytes": 1000000,
     "requireConfirmation": true,

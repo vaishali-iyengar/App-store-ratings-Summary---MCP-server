@@ -1,4 +1,4 @@
-import { DOCS_SCOPE, GMAIL_SEND_SCOPE } from '../../config/config.js';
+import { DOCS_SCOPE, GMAIL_COMPOSE_SCOPE, GMAIL_SEND_SCOPE } from '../../config/config.js';
 import { AppError } from '../../errors/appError.js';
 import { statusInput, statusOutput } from '../schemas/googleDocsSchemas.js';
 import type { ToolDefinition } from '../toolRunner.js';
@@ -10,7 +10,7 @@ export const connectionStatusTool: ToolDefinition<typeof statusInput> = {
   title: 'Google connection status',
   description:
     'Read-only. Report whether Google authorization is configured for the current user, which capabilities ' +
-    '(Gmail send, Google Docs append/create) are available, and which Google account is authorized. Never returns credentials. ' +
+    '(Gmail send and draft, Google Docs append/create) are available, and which Google account is authorized. Never returns credentials. ' +
     'Call this first if another tool fails with AUTHENTICATION_REQUIRED.',
   inputSchema: statusInput,
   outputSchema: statusOutput,
@@ -60,6 +60,7 @@ export const connectionStatusTool: ToolDefinition<typeof statusInput> = {
       operation: OPERATION,
       google_oauth_configured: status.configured,
       gmail_available: authorized && has(GMAIL_SEND_SCOPE) && p.gmail.send,
+      gmail_draft_available: authorized && has(GMAIL_COMPOSE_SCOPE) && p.gmail.draft,
       google_docs_available: authorized && has(DOCS_SCOPE),
       authorized_user: authorized ? (status.email ?? null) : null,
       authorization_required: !authorized,
@@ -68,6 +69,7 @@ export const connectionStatusTool: ToolDefinition<typeof statusInput> = {
       granted_scopes: authorized ? scopes : [],
       policy: {
         gmail_send_enabled: p.gmail.send,
+        gmail_draft_enabled: p.gmail.draft,
         gmail_requires_confirmation: p.gmail.requireConfirmation,
         max_email_recipients: p.gmail.maxRecipients,
         recipients_restricted_to_allowlist: p.gmail.allowedRecipients.length > 0,

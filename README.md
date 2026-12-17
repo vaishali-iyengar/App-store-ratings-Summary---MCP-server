@@ -16,6 +16,7 @@ The full requirements are in [problem-statement(MCP).md](problem-statement(MCP).
 | Tool (default wire name) | Spec name | Effect |
 |---|---|---|
 | `gmail_send_email` | `gmail.send_email` | Sends a plain-text or HTML email with To/Cc/Bcc and optional threading. **External side effect.** |
+| `gmail_create_draft` | `gmail.create_draft` | Saves an email as a Gmail draft. Nothing is sent. Same recipient and size limits as sending; turn off with `gmail.draft: false`. |
 | `google_docs_append` | `google_docs.append` | Appends text to the end of a document or a specific tab, with optional separator, heading and timestamp. Never overwrites. **External write.** |
 | `google_docs_create` | `google_docs.create` | Creates a new Google Doc, optionally with initial plain-text content, and returns its ID and link. Off unless policy enables it. **External write.** |
 | `google_docs_get_metadata` | `google_docs.get_metadata` | Read-only. Returns title, revision and tabs (no content) so the agent can confirm the target. |
@@ -116,6 +117,7 @@ The MCP tools depend only on the narrow `GmailApi`, `DocsApi`, `TokenStore`, `Id
      | Scope | Why |
      |---|---|
      | `https://www.googleapis.com/auth/gmail.send` | Send email only. No mailbox read access. |
+     | `https://www.googleapis.com/auth/gmail.compose` | Create drafts. Google also allows sending with this scope; set `gmail.send: false` in the policy to block sends. |
      | `https://www.googleapis.com/auth/documents` | Read and edit Google Docs through the Docs API. |
      | `openid`, `email` | Show which account is connected. |
 
@@ -218,7 +220,7 @@ How confirmation works depends on `confirmation.mode`:
 
 ## Security
 
-- **Least privilege.** The server requests only `gmail.send` + `documents` (+ `openid email`). It has no mailbox read, Drive or delete capability.
+- **Least privilege.** The server requests only `gmail.send` + `gmail.compose` + `documents` (+ `openid email`). It has no mailbox read, Drive or delete capability.
 - **Credentials stay server-side.**
   - Tokens are encrypted with AES-256-GCM, using a scrypt-derived key. Each entry is bound to its user ID.
   - Refreshed tokens are written back to the store automatically.

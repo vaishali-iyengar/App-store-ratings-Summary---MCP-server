@@ -1,5 +1,5 @@
 import { gmail } from '@googleapis/gmail';
-import { GMAIL_SEND_SCOPE } from '../../config/config.js';
+import { GMAIL_COMPOSE_SCOPE, GMAIL_SEND_SCOPE } from '../../config/config.js';
 import { mapGoogleError } from '../../errors/googleErrors.js';
 import type { GoogleAuthProvider } from './oauthClient.js';
 
@@ -9,10 +9,18 @@ export interface SentMessage {
   labelIds: string[];
 }
 
+export interface CreatedDraft {
+  draftId: string;
+  messageId: string;
+  threadId: string;
+}
+
 /** Gmail operations the MCP tools depend on. Kept narrow so tests can substitute a fake. */
 export interface GmailApi {
   /** Sends a base64url-encoded RFC 5322 message. Must NOT retry internally (duplicate-send risk). */
   sendRaw(userId: string, raw: string, threadId?: string): Promise<SentMessage>;
+  /** Saves the message as a draft without sending it. Must NOT retry internally (duplicate-draft risk). */
+  createDraft(userId: string, raw: string): Promise<CreatedDraft>;
 }
 
 export class GoogleGmailApi implements GmailApi {
@@ -26,6 +34,23 @@ export class GoogleGmailApi implements GmailApi {
         { retry: false }, // retries are decided by the idempotency layer, never by the HTTP client
       );
       return { id: res.data.id ?? '', threadId: res.data.threadId ?? '', labelIds: res.data.labelIds ?? [] };
+    } catch (err) {
+      throw mapGoogleError(err, 'gmail');
+    }
+  }
+
+  async createDraft(userId: string, raw: string): Promise<CreatedDraft> {
+    const authClient = await this.auth.getAuthorizedClient(userId, GMAIL_COMPOSE_SCOPE);
+    try {
+      const res = await gmail({ version: 'v1', auth: authClient }).users.drafts.create(
+        { userId: 'me', requestBody: { message: { raw } } },
+        { retry: false },
+      );
+      return {
+        draftId: res.data.id ?? '',
+        messageId: res.data.message?.id ?? '',
+        threadId: res.data.message?.threadId ?? '',
+      };
     } catch (err) {
       throw mapGoogleError(err, 'gmail');
     }

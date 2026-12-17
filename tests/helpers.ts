@@ -10,7 +10,7 @@ import type { TransportMode } from '../src/auth/userContext.js';
 import { DEFAULT_SCOPES, loadConfig, type Config } from '../src/config/config.js';
 import { AppError } from '../src/errors/appError.js';
 import type { DocsApi } from '../src/integrations/google/docsClient.js';
-import type { GmailApi, SentMessage } from '../src/integrations/google/gmailClient.js';
+import type { CreatedDraft, GmailApi, SentMessage } from '../src/integrations/google/gmailClient.js';
 import { GoogleAuthProvider } from '../src/integrations/google/oauthClient.js';
 import { Metrics } from '../src/observability/metrics.js';
 import { ConfirmationService } from '../src/policy/confirmation.js';
@@ -63,6 +63,17 @@ export class FakeGmail implements GmailApi {
 
   decoded(i = 0): string {
     return Buffer.from(this.sent[i]!.raw, 'base64url').toString('utf8');
+  }
+
+  readonly drafts: { userId: string; raw: string }[] = [];
+  readonly draftFailures: unknown[] = [];
+
+  async createDraft(userId: string, raw: string): Promise<CreatedDraft> {
+    const failure = this.draftFailures.shift();
+    if (failure) throw failure;
+    this.drafts.push({ userId, raw });
+    const n = this.drafts.length.toString().padStart(4, '0');
+    return { draftId: `r-draft${n}`, messageId: `msg${n}`, threadId: `thr${n}` };
   }
 }
 

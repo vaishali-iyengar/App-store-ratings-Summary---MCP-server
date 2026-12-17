@@ -77,3 +77,33 @@ export const sendEmailOutput = z.object({
     ),
   request_id: z.string(),
 });
+
+export const createDraftInput = sendEmailInput
+  .pick({
+    to: true,
+    cc: true,
+    bcc: true,
+    subject: true,
+    body: true,
+    content_type: true,
+    idempotency_key: true,
+  })
+  .strict();
+
+export type CreateDraftInput = z.output<typeof createDraftInput>;
+
+export const createDraftOutput = z.object({
+  success: z.literal(true),
+  operation: z.literal('gmail.create_draft'),
+  draft_id: z.string(),
+  message_id: z.string(),
+  thread_id: z.string(),
+  recipients: z.array(z.string()).describe('To and Cc recipients of the draft.'),
+  bcc_count: z.number().int(),
+  content_type: z.enum(['text/plain', 'text/html']),
+  idempotent_replay: z
+    .boolean()
+    .optional()
+    .describe('True when this is the stored result of an earlier call; no second draft was created.'),
+  request_id: z.string(),
+});

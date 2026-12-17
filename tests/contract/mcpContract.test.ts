@@ -11,11 +11,12 @@ afterEach(async () => {
 const email = { to: ['person@example.com'], subject: 'Meeting notes', body: 'Hi, sharing the notes.' };
 
 describe('discovery', () => {
-  it('lists the five semantic tools with machine-readable schemas', async () => {
+  it('lists the six semantic tools with machine-readable schemas', async () => {
     h = await createHarness();
     const { tools } = await h.client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
       'connection_get_status',
+      'gmail_create_draft',
       'gmail_send_email',
       'google_docs_append',
       'google_docs_create',
