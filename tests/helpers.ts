@@ -87,7 +87,11 @@ interface FakeTab {
 /** Minimal in-memory Google Docs: each tab's body is plain text ending in "\n". */
 export class FakeDocs implements DocsApi {
   readonly documents = new Map<string, { title: string; revision: number; tabs: FakeTab[] }>();
-  readonly updates: { documentId: string; requests: docs_v1.Schema$Request[] }[] = [];
+  readonly updates: {
+    documentId: string;
+    requests: docs_v1.Schema$Request[];
+    writeControl?: docs_v1.Schema$WriteControl | undefined;
+  }[] = [];
   readonly getFailures: unknown[] = [];
   readonly updateFailures: { error: unknown; applyFirst?: boolean }[] = [];
   /** documentId -> userIds allowed to access it (absent = everyone). */
@@ -150,7 +154,17 @@ export class FakeDocs implements DocsApi {
         nestingLevel: level,
         ...(parent ? { parentTabId: parent } : {}),
       },
-      documentTab: { body: { content: [{ paragraph: { elements: [{ textRun: { content: t.text } }] } }] } },
+      documentTab: {
+        body: {
+          content: [
+            {
+              startIndex: 1,
+              endIndex: 1 + t.text.length,
+              paragraph: { elements: [{ textRun: { content: t.text } }] },
+            },
+          ],
+        },
+      },
       childTabs: (t.children ?? []).map((c, i) => toTab(c, level + 1, t.id, i)),
     });
     return {
@@ -164,6 +178,7 @@ export class FakeDocs implements DocsApi {
   private apply(documentId: string, requests: docs_v1.Schema$Request[]): void {
     const doc = this.documents.get(documentId)!;
     for (const r of requests) {
+      if (!r.insertText) continue; // formatting changes no text
       const tabId = r.insertText?.endOfSegmentLocation?.tabId ?? doc.tabs[0]!.id;
       const find = (tabs: FakeTab[]): FakeTab | undefined => {
         for (const t of tabs) {
@@ -183,6 +198,7 @@ export class FakeDocs implements DocsApi {
     userId: string,
     documentId: string,
     requests: docs_v1.Schema$Request[],
+    writeControl?: docs_v1.Schema$WriteControl,
   ): Promise<docs_v1.Schema$BatchUpdateDocumentResponse> {
     this.access(userId, documentId);
     const failure = this.updateFailures.shift();
@@ -190,7 +206,7 @@ export class FakeDocs implements DocsApi {
       if (failure.applyFirst) this.apply(documentId, requests);
       throw failure.error;
     }
-    this.updates.push({ documentId, requests });
+    this.updates.push({ documentId, requests, writeControl });
     this.apply(documentId, requests);
     return {
       documentId,

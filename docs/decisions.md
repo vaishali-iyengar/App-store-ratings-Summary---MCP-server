@@ -59,6 +59,14 @@ The problem statement lists creating Google Docs as an MVP non-goal (§5). It wa
 
 The appended block is laid out as `[separator][timestamp/heading line][content]`. The separator comes first so new text never runs into the document's last paragraph. It is skipped when the target tab is empty. `custom_separator` is inserted verbatim. The heading is plain text: §21 rules out interpreting formatting in the MVP.
 
+## 7a. Formatting appended text (beyond the original spec)
+
+`google_docs.append` takes an optional `formatting` list: which lines are headings or list items, and what is bold or italic. Markdown and HTML are still never interpreted, so text taken from elsewhere can't change how a document looks.
+
+- **One update.** The text and its formatting go to Google together, so an entry is never half formatted.
+- **Only the new text.** The text must start on a new line, and every formatting request covers only what was inserted. What the new lines would copy from the paragraph before them (such as list bullets) is cleared first.
+- **Safe positions.** Formatting goes by position, so the update names the document revision it was worked out from. If someone edited the document in between, Google rejects the update and nothing is written.
+
 ## 8. Logging and audit
 
 Logs are JSON lines on stderr, because stdout carries the stdio protocol. Token, secret, body, content and heading fields are redacted by key name. Recipient addresses are hashed by default (`LOG_RECIPIENTS`).

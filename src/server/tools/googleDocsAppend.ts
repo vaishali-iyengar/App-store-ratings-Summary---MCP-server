@@ -2,6 +2,7 @@ import type { docs_v1 } from '@googleapis/docs';
 import { AppError } from '../../errors/appError.js';
 import { failedBeforeSending } from '../../errors/googleErrors.js';
 import { buildAppendText, resolveAppendLocation, segmentText } from '../../integrations/google/docsAppend.js';
+import { checkFormatting, formattedAppend } from '../../integrations/google/docsFormat.js';
 import { hashRequest } from '../../utils/fileStore.js';
 import { runIdempotent } from '../../utils/idempotency.js';
 import { withRetry } from '../../utils/retry.js';
@@ -92,6 +93,8 @@ async function handler(args: AppendInput, tc: ToolContext) {
     timeZone: deps.config.timestampTimezone,
   });
   await checkPolicy(utf8Bytes(text));
+  const formatting = args.formatting?.length ? args.formatting : undefined;
+  if (formatting) checkFormatting(args.content, text, formatting, before.trim() === '');
 
   const requestHash = hashRequest({
     document_id: documentId,
@@ -101,6 +104,7 @@ async function handler(args: AppendInput, tc: ToolContext) {
     separator: args.separator,
     custom_separator: args.custom_separator,
     timestamp: args.timestamp,
+    ...(formatting ? { formatting } : {}),
   });
   const title = doc.title ?? '';
 
@@ -130,21 +134,26 @@ async function handler(args: AppendInput, tc: ToolContext) {
   //    document proves the earlier attempt was not applied, so a retry cannot duplicate the text.
   const insert = async () => {
     let verifiedAfterRetry = false;
+    let target = { location, revision: doc.revisionId };
     const response = await withRetry(
       async (attempt) => {
         if (attempt > 1) {
-          const current = segmentText(
-            resolveAppendLocation(await fetchDocument(tc, documentId), location.tabId).body,
-          );
+          const latest = await fetchDocument(tc, documentId);
+          target = { location: resolveAppendLocation(latest, location.tabId), revision: latest.revisionId };
+          const current = segmentText(target.location.body);
           if (current.length >= before.length + text.length && current.endsWith(text + '\n')) {
             verifiedAfterRetry = true;
             return undefined;
           }
         }
+        const requests = formatting
+          ? formattedAppend(args.content, text, formatting, target.location)
+          : [{ insertText: { text, endOfSegmentLocation: location.endOfSegmentLocation } }];
+        // Formatting goes by position, so it holds only for the revision the positions were read from.
+        const writeControl =
+          formatting && target.revision ? { requiredRevisionId: target.revision } : undefined;
         return deps.metrics.time('google_api_latency_ms', { service: 'docs' }, () =>
-          deps.docs.batchUpdate(user.userId, documentId, [
-            { insertText: { text, endOfSegmentLocation: location.endOfSegmentLocation } },
-          ]),
+          deps.docs.batchUpdate(user.userId, documentId, requests, writeControl),
         );
       },
       {
@@ -210,7 +219,7 @@ export const googleDocsAppendTool: ToolDefinition<typeof appendInput> = {
     'Append text to the end of an existing Google Docs document without replacing or deleting existing content. ' +
     'This performs an external write operation. Use when the user has clearly requested that information be added ' +
     'to a specific Google Doc. Call google_docs.get_metadata first to confirm the document title (and tab) with the ' +
-    'user. Content is inserted as plain text; Markdown/HTML is not converted. Provide an idempotency_key so a retried ' +
+    'user. Markdown/HTML in the content is not converted; use formatting for headings, lists, bold and italic. Provide an idempotency_key so a retried ' +
     'call never appends twice. If the result is CONFIRMATION_REQUIRED, show the summary to the user and call again ' +
     'with the confirmation_token only after they approve.',
   inputSchema: appendInput,

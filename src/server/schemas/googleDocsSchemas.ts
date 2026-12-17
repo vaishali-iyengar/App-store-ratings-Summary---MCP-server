@@ -1,4 +1,5 @@
 import * as z from 'zod';
+import { LINE_STYLES } from '../../integrations/google/docsFormat.js';
 import { confirmationToken, idempotencyKey } from './gmailSchemas.js';
 
 const documentId = z
@@ -42,6 +43,29 @@ export const appendInput = z
       .boolean()
       .default(false)
       .describe('When true, adds the current date/time (server time zone) on the heading line.'),
+    formatting: z
+      .array(
+        z
+          .object({
+            line: z.number().int().min(1).describe('Line of content, counted from 1.'),
+            style: z.enum(LINE_STYLES).optional().describe('Makes the line a heading or a list item.'),
+            bold: z.boolean().optional(),
+            italic: z.boolean().optional(),
+            text: z
+              .string()
+              .optional()
+              .describe(
+                'The part of the line to make bold or italic (its first occurrence). Default: the whole line.',
+              ),
+          })
+          .strict(),
+      )
+      .max(500)
+      .optional()
+      .describe(
+        'How lines of content look. Do not also type list markers ("-", "1.") in the content. ' +
+          'Applies only to the appended text.',
+      ),
     idempotency_key: idempotencyKey.optional(),
     confirmation_token: confirmationToken.optional(),
   })

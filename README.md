@@ -17,7 +17,7 @@ The full requirements are in [problem-statement(MCP).md](problem-statement(MCP).
 |---|---|---|
 | `gmail_send_email` | `gmail.send_email` | Sends a plain-text or HTML email with To/Cc/Bcc and optional threading. **External side effect.** |
 | `gmail_create_draft` | `gmail.create_draft` | Saves an email as a Gmail draft. Nothing is sent. Same recipient and size limits as sending; turn off with `gmail.draft: false`. |
-| `google_docs_append` | `google_docs.append` | Appends text to the end of a document or a specific tab, with optional separator, heading and timestamp. Never overwrites. **External write.** |
+| `google_docs_append` | `google_docs.append` | Appends text to the end of a document or a specific tab, with optional separator, heading and timestamp. Optional `formatting` makes lines headings, list items, bold or italic. Never overwrites. **External write.** |
 | `google_docs_create` | `google_docs.create` | Creates a new Google Doc, optionally with initial plain-text content, and returns its ID and link. Off unless policy enables it. **External write.** |
 | `google_docs_get_metadata` | `google_docs.get_metadata` | Read-only. Returns title, revision and tabs (no content) so the agent can confirm the target. |
 | `connection_get_status` | `connection.get_status` | Read-only. Reports whether Google is authorized, for which account and with which capabilities. Never returns credentials. |
